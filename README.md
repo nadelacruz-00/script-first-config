@@ -176,4 +176,4 @@ Exit codes: 0 = summarized, 1 = unexpected error, 2 = file not found or no insta
 
 ## License
 
-This repository has no license file at this time.
+MIT. See [LICENSE](LICENSE).
