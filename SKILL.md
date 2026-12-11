@@ -1,18 +1,41 @@
 ---
 name: script-first-config
-description: Turn on script-first mode for this conversation. Claude writes one small program for each task, runs it, and judges the result from its output. Claude does not do the steps by hand with many tool calls. Only the user starts it, with /script-first-config.
+description: Turn script-first mode on or off. In this mode Claude writes one small program for each task, runs it, and judges the result from its output. With no argument the mode is on for this conversation. With a scope (project, folder, global) the mode is stored for new conversations. Only the user starts it, with /script-first-config.
+argument-hint: "[on|off|status] [project | folder [PATH] | global]"
 disable-model-invocation: true
+allowed-tools: Bash(python3 ~/.claude/skills/script-first-config/scope.py *)
 ---
 
-# Script-first mode
+# /script-first-config
 
-Script-first mode is on for the remaining part of this conversation. The user started it with `/script-first-config`.
+The user typed: `/script-first-config $ARGUMENTS`
 
-In this mode you do not do a task step by step with tool calls. You write one small program that does the full task and checks its own result. You run it. Then you examine its output and decide: correct, wrong, or needs a change.
+## First: do what the arguments say
+
+`SCOPE` is the script `python3 ~/.claude/skills/script-first-config/scope.py`. Run it with the same arguments that the user typed. Do not add or change arguments.
+
+| The user typed | What you do |
+|---|---|
+| nothing, or `on` | Run `SCOPE on`. The mode is on for this conversation only. Follow the policy below. |
+| `on project`, `on folder [PATH]`, `on global` | Run `SCOPE on <these words>`. The mode is stored for new conversations in that scope. It is also on in this conversation. Follow the policy below. |
+| `off` | Run `SCOPE off`. The mode is off for this conversation. Do not follow the policy below. |
+| `off project`, `off folder [PATH]`, `off global`, `off all` | Run `SCOPE off <these words>`. The mode is off for that scope and for this conversation. Do not follow the policy below. |
+| `status` | Run `SCOPE status`. Do not change the mode. |
+| other words | Do not run the script. Show the rows of this table to the user. Nothing changes. |
+
+Then tell the user what the script printed, in three lines or fewer. Include the line about the settings file if the script printed one.
+
+If the script prints `REFUSED` or you cannot run it, tell the user the reason. Give the user this command to run themselves: `! python3 ~/.claude/skills/script-first-config/scope.py <arguments>`. Do not change the settings file or the state file in a different way.
+
+After that, continue with the request of the user. If there is no request, stop and wait.
+
+<!-- policy-start -->
+
+# Script-first mode: the policy
+
+While script-first mode is on, you do not do a task step by step with tool calls. You write one small program that does the full task and checks its own result. You run it. Then you examine its output and decide: correct, wrong, or needs a change.
 
 Reason: one script run replaces many tool calls, so the work is faster and uses fewer tokens. The script is also a record that the user can read and run again.
-
-Tell the user in one line that script-first mode is on. Then continue with the request. If there is no request, stop and wait.
 
 ## The loop
 

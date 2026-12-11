@@ -1,10 +1,10 @@
 # script-first-config
 
-A Claude Code skill. Type `/script-first-config` in a conversation to turn on **script-first mode** for that conversation only.
+A Claude Code skill. Type `/script-first-config` in a conversation to turn on **script-first mode** for that conversation. You can also turn the mode on and off for a project, a folder or all conversations.
 
 In script-first mode, Claude does not do a task step by step with many tool calls. Claude writes one small program that does the full task and checks its own result. Claude runs the program, examines the output, and decides: correct, wrong, or needs a change.
 
-The skill is **off by default**. It adds no text to a conversation until you type the command.
+The skill is **off by default**. It adds no text to a conversation until you type the command or turn on a scope.
 
 ## Why
 
@@ -63,7 +63,7 @@ git clone https://github.com/nadelacruz-00/script-first-config ~/.claude/skills/
 
 - The folder must be exactly `~/.claude/skills/script-first-config`. The task scripts import the helper from this path.
 - Start a new conversation after the install.
-- The install does not change `settings.json` or any `CLAUDE.md` file.
+- The install does not change `settings.json` or any `CLAUDE.md` file. Only the scope commands change `settings.json`. See [Scopes](#scopes).
 
 Update:
 
@@ -71,17 +71,38 @@ Update:
 git -C ~/.claude/skills/script-first-config pull
 ```
 
-Uninstall:
+Uninstall: first turn off all scopes, so that the hook entry goes out of `settings.json`. Then delete the folder.
 
 ```sh
+python3 ~/.claude/skills/script-first-config/scope.py off all
 rm -rf ~/.claude/skills/script-first-config
 ```
 
 ## Use
 
-Type `/script-first-config` in a conversation. The mode stays on until the conversation ends or until you use `/clear`.
+| You type | Result |
+|---|---|
+| `/script-first-config` | On for this conversation only. Nothing is stored. |
+| `/script-first-config off` | Off for this conversation. |
+| `/script-first-config on project` | On for each new conversation in the current project. |
+| `/script-first-config on folder [PATH]` | On for each new conversation in that folder and the folders in it. The default is the current folder. |
+| `/script-first-config on global` | On for each new conversation on this computer. |
+| `/script-first-config off project`, `off folder [PATH]`, `off global` | Off for that scope, and off for this conversation. |
+| `/script-first-config off all` | Off for all stored scopes. |
+| `/script-first-config status` | Shows the stored scopes and the result for the current folder. |
+
+With no scope, the mode stays on until the conversation ends or until you use `/clear`.
 
 Only you can start the skill. `disable-model-invocation: true` keeps the skill description out of the context, so Claude cannot start it.
+
+## Scopes
+
+- **Project** is the git repository that contains the current folder. If the current folder is not in a git repository, the current folder is the project.
+- **The most specific scope wins.** With `on global` and `off project`, the mode is off in that project and on in all other places. A folder that is on inside a project that is off stays on.
+- **How a scope loads the mode:** the first `on project`, `on folder` or `on global` adds one `SessionStart` hook to `~/.claude/settings.json`. At the start of a conversation, the hook examines the folder of the conversation. If a scope is on for that folder, the hook gives the policy text to Claude and shows you a one-line notice. If not, the hook prints nothing.
+- **The settings file:** the script makes a copy first (`settings.json.bak-script-first-config`) and changes only its own entry. When no scope is on, the script deletes the entry. If the script cannot read the file as JSON, it refuses and changes nothing.
+- **The stored state** is in `~/.claude/script-first-config/state.json`.
+- You can run the same commands in a terminal: `python3 ~/.claude/skills/script-first-config/scope.py status`.
 
 ## Check that it works
 
@@ -90,6 +111,13 @@ The helper is tested from the command line. No test in a live conversation showe
 1. Start a new conversation and type `/script-first-config`.
 2. Give Claude a small task with three steps. Example: "Make a folder with 3 text files, count the lines in them, then delete the folder."
 3. Claude must write one script, run it one time, and report from one `RESULT` line. Claude must show you a dry run before the step that deletes the folder.
+
+To check a scope:
+
+1. Type `/script-first-config on project`.
+2. Start a new conversation in that project. A notice must say that script-first mode is on.
+3. Type `/script-first-config off project`.
+4. Start a new conversation. No notice must come, and the mode must be off.
 
 ## The helper: `taskkit.py`
 
@@ -141,13 +169,14 @@ The full reference is the docstring at the top of [`taskkit.py`](taskkit.py). Yo
 
 ## Limits
 
-- **Instructions only.** The skill has no hook. Claude follows the policy as instructions, so Claude can still use a direct tool call when it judges that a script does not fit.
+- **Instructions only.** No hook enforces the policy. Claude follows the policy as instructions, so Claude can still use a direct tool call when it judges that a script does not fit.
+- **Off for one conversation** uses the session id. If Claude Code gives the hook a different id after a compaction, the mode can load again in a conversation where a scope is on.
 - **Subagents** do not get the policy.
 - **User-level install only.** See [Install](#install).
 
 ## History
 
-Version 1 of this skill was a data-file mode with a `Read` guard and a data-file analyzer. Version 2 replaced it with the behaviour on this page. Version 1 is in the git history (commit `d967980`).
+Version 1 of this skill was a data-file mode with a `Read` guard and a data-file analyzer. Version 2 replaced it with the behaviour on this page. Version 1 is in the git history (commit `d967980`). Version 2.1 added the scopes.
 
 ## License
 
